@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halyard Freight · Sales Dashboard</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface-1: #ffffff;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --border: rgba(11,11,11,0.10);
+    --series-1: #257de0;
+    --series-1-wash: #cce3fd;
+    --good-text: #006c10;
+    --good: #0aac23;
+    --warning: #fbb315;
+    --critical: #dc3c3d;
+    --hover: rgba(11,11,11,0.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b;
+      --surface-1: #191919;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --grid: #303030;
+      --axis: #474747;
+      --border: rgba(255,255,255,0.10);
+      --series-1: #338ced;
+      --series-1-wash: #1757ac;
+      --good-text: #53c556;
+      --hover: rgba(255,255,255,0.05);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--text-primary);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 24px 48px; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+  .brand { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-secondary); font-weight: 600; }
+  h1 { margin: 4px 0 0; font-size: 24px; font-weight: 600; }
+  .period { color: var(--text-secondary); font-size: 13px; }
+  .card {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .top { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .label { color: var(--text-secondary); font-size: 13px; }
+  .hero-value { font-size: 52px; font-weight: 600; line-height: 1.1; margin: 6px 0 10px; }
+  .tile-value { font-size: 30px; font-weight: 600; line-height: 1.2; margin: 6px 0 4px; }
+  .sub { color: var(--text-secondary); font-size: 13px; }
+  .meter { height: 8px; border-radius: 4px; background: var(--series-1-wash); overflow: hidden; margin: 4px 0 8px; }
+  .meter > div { height: 100%; background: var(--series-1); border-radius: 4px; }
+  .grid2 { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; margin-bottom: 16px; }
+  h2 { font-size: 15px; font-weight: 600; margin: 0; }
+  .chart-sub { color: var(--text-secondary); font-size: 13px; margin: 2px 0 12px; }
+  .chart { position: relative; width: 100%; }
+  svg { display: block; width: 100%; height: auto; overflow: visible; }
+  svg text { font-family: inherit; }
+  .tick { fill: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .name { fill: var(--text-primary); font-size: 13px; }
+  .val { fill: var(--text-primary); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .val-muted { fill: var(--text-secondary); }
+  .row-hit { fill: transparent; cursor: default; }
+  .row-hit:hover, .row-hit.active { fill: var(--hover); }
+  .tooltip {
+    position: absolute; pointer-events: none; opacity: 0; transition: opacity .1s;
+    background: var(--surface-1); color: var(--text-primary);
+    border: 1px solid var(--border); border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.12);
+    padding: 10px 12px; font-size: 12px; min-width: 180px; z-index: 5;
+  }
+  .tooltip b { display: block; font-size: 13px; margin-bottom: 6px; }
+  .tooltip .r { display: flex; justify-content: space-between; gap: 16px; font-variant-numeric: tabular-nums; }
+  .tooltip .r span:first-child { color: var(--text-secondary); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--text-secondary); font-weight: 500; cursor: pointer; user-select: none; white-space: nowrap; }
+  th:hover { color: var(--text-primary); }
+  th .arr { display: inline-block; width: 10px; }
+  tbody tr:hover { background: var(--hover); }
+  tfoot td { font-weight: 600; border-bottom: none; }
+  .status { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .table-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  @media (max-width: 900px) {
+    .top { grid-template-columns: 1fr 1fr; }
+    .grid2 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .top { grid-template-columns: 1fr; }
+    .table-scroll { overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="brand">Halyard Freight</div>
+      <h1>Sales team performance</h1>
+    </div>
+    <div class="period">This month · December 2026 · Sample data</div>
+  </header>
+
+  <section class="top">
+    <div class="card">
+      <div class="label">Team revenue</div>
+      <div class="hero-value" id="heroRevenue"></div>
+      <div class="meter" role="img" id="heroMeter"><div id="heroFill"></div></div>
+      <div class="sub" id="heroSub"></div>
+    </div>
+    <div class="card">
+      <div class="label">Reps at or above target</div>
+      <div class="tile-value" id="tileOnTarget"></div>
+      <div class="sub">Target is $120,000 per rep</div>
+    </div>
+    <div class="card">
+      <div class="label">Loads booked</div>
+      <div class="tile-value" id="tileLoads"></div>
+      <div class="sub" id="tileLoadsSub"></div>
+    </div>
+    <div class="card">
+      <div class="label">Quotes sent</div>
+      <div class="tile-value" id="tileQuotes"></div>
+      <div class="sub" id="tileQuotesSub"></div>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>Revenue by rep vs. target</h2>
+      <div class="chart-sub">Revenue this month · line marks the $120K monthly target</div>
+      <div class="chart" id="revChart"></div>
+    </div>
+    <div class="card">
+      <h2>Quote-to-load conversion</h2>
+      <div class="chart-sub">Loads booked ÷ quotes sent · line marks team average</div>
+      <div class="chart" id="convChart"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="table-head">
+      <h2>Rep detail</h2>
+      <div class="sub">Click a column to sort</div>
+    </div>
+    <div class="table-scroll">
+      <table id="repTable">
+        <thead></thead>
+        <tbody></tbody>
+        <tfoot></tfoot>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+// ---- Sample data (fictional) ----
+const TARGET = 120000;
+const reps = [
+  { name: "Dana Whitfield",   quotes: 212, loads: 61, revenue: 148300 },
+  { name: "Marcus Oyelaran",  quotes: 188, loads: 52, revenue: 131750 },
+  { name: "Priya Ramaswamy",  quotes: 240, loads: 58, revenue: 126400 },
+  { name: "Tomás Ferreira",   quotes: 165, loads: 47, revenue: 118900 },
+  { name: "Jolene Park",      quotes: 197, loads: 44, revenue: 109200 },
+  { name: "Wes Kowalczyk",    quotes: 154, loads: 39, revenue: 97600 },
+  { name: "Aisha Bello",      quotes: 176, loads: 35, revenue: 88450 },
+  { name: "Grant Holloway",   quotes: 131, loads: 27, revenue: 71300 },
+].map(r => ({ ...r, conv: r.loads / r.quotes, attain: r.revenue / TARGET, perLoad: r.revenue / r.loads }));
+
+// ---- Formatting ----
+const usd = n => "$" + Math.round(n).toLocaleString("en-US");
+const usdK = n => "$" + (n / 1000).toFixed(n % 1000 === 0 ? 0 : 1) + "K";
+const pct = (n, d = 0) => (n * 100).toFixed(d) + "%";
+const int = n => n.toLocaleString("en-US");
+
+// ---- Totals ----
+const tot = reps.reduce((a, r) => ({ quotes: a.quotes + r.quotes, loads: a.loads + r.loads, revenue: a.revenue + r.revenue }), { quotes: 0, loads: 0, revenue: 0 });
+const teamTarget = TARGET * reps.length;
+const teamConv = tot.loads / tot.quotes;
+const onTarget = reps.filter(r => r.revenue >= TARGET).length;
+
+document.getElementById("heroRevenue").textContent = usd(tot.revenue);
+document.getElementById("heroFill").style.width = Math.min(100, tot.revenue / teamTarget * 100) + "%";
+document.getElementById("heroMeter").setAttribute("aria-label", pct(tot.revenue / teamTarget, 1) + " of team target");
+document.getElementById("heroSub").textContent = `${pct(tot.revenue / teamTarget, 1)} of ${usd(teamTarget)} team target · ${usd(teamTarget - tot.revenue)} to go`;
+document.getElementById("tileOnTarget").textContent = `${onTarget} of ${reps.length}`;
+document.getElementById("tileLoads").textContent = int(tot.loads);
+document.getElementById("tileLoadsSub").textContent = `${usd(tot.revenue / tot.loads)} average revenue per load`;
+document.getElementById("tileQuotes").textContent = int(tot.quotes);
+document.getElementById("tileQuotesSub").textContent = `${pct(teamConv, 1)} converted to loads`;
+
+// ---- Status (icon + label, never color alone) ----
+function status(r) {
+  if (r.attain >= 1)   return { label: "On target",   icon: "✓", color: "var(--good)" };
+  if (r.attain >= 0.8) return { label: "Close",       icon: "!", color: "var(--warning)" };
+  return                      { label: "Behind",      icon: "✕", color: "var(--critical)" };
+}
+
+// ---- Tooltip helper ----
+function makeTooltip(container) {
+  const tip = document.createElement("div");
+  tip.className = "tooltip";
+  container.appendChild(tip);
+  return {
+    show(r, evt) {
+      const s = status(r);
+      tip.innerHTML = `<b>${r.name}</b>
+        <div class="r"><span>Revenue</span><span>${usd(r.revenue)}</span></div>
+        <div class="r"><span>Target attainment</span><span>${pct(r.attain)}</span></div>
+        <div class="r"><span>Quotes sent</span><span>${int(r.quotes)}</span></div>
+        <div class="r"><span>Loads booked</span><span>${int(r.loads)}</span></div>
+        <div class="r"><span>Conversion</span><span>${pct(r.conv, 1)}</span></div>
+        <div class="r"><span>Status</span><span class="status"><span class="dot" style="background:${s.color}"></span>${s.icon} ${s.label}</span></div>`;
+      const box = container.getBoundingClientRect();
+      let x = evt.clientX - box.left + 14, y = evt.clientY - box.top + 14;
+      tip.style.opacity = 1;
+      const tw = tip.offsetWidth;
+      if (x + tw > box.width) x = evt.clientX - box.left - tw - 14;
+      tip.style.left = x + "px"; tip.style.top = y + "px";
+    },
+    hide() { tip.style.opacity = 0; }
+  };
+}
+
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+// Bar with 4px rounded data-end, square at the baseline (left)
+function barPath(x0, y, w, h, r = 4) {
+  if (w <= 0) return "";
+  r = Math.min(r, w, h / 2);
+  return `M${x0},${y} H${x0 + w - r} Q${x0 + w},${y} ${x0 + w},${y + r} V${y + h - r} Q${x0 + w},${y + h} ${x0 + w - r},${y + h} H${x0} Z`;
+}
+
+// ---- Horizontal bar chart (shared) ----
+function hbar(container, { value, max, ticks, tickFmt, refValue, refLabel, labelFmt, nameW }) {
+  container.innerHTML = "";
+  const W = Math.max(320, container.clientWidth);
+  const rowH = 40, barH = 20, top = 22, bottom = 26, right = 92;
+  const sorted = [...reps].sort((a, b) => value(b) - value(a));
+  const H = top + sorted.length * rowH + bottom;
+  const x0 = nameW, plotW = W - nameW - right;
+  const sx = v => x0 + (v / max) * plotW;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" }, container);
+  const tip = makeTooltip(container);
+
+  // gridlines + ticks
+  ticks.forEach(t => {
+    el("line", { x1: sx(t), x2: sx(t), y1: top - 6, y2: H - bottom, stroke: t === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }, svg);
+    el("text", { x: sx(t), y: H - 8, "text-anchor": "middle", class: "tick" }, svg, tickFmt(t));
+  });
+
+  sorted.forEach((r, i) => {
+    const y = top + i * rowH;
+    const hit = el("rect", { x: 0, y, width: W, height: rowH, class: "row-hit", rx: 6 }, svg);
+    el("text", { x: 0, y: y + rowH / 2 + 4, class: "name" }, svg, r.name);
+    el("path", { d: barPath(x0, y + (rowH - barH) / 2, sx(value(r)) - x0, barH), fill: "var(--series-1)", "pointer-events": "none" }, svg);
+    const lbl = labelFmt(r);
+    const t = el("text", { x: sx(value(r)) + 8, y: y + rowH / 2 + 4, class: "val", "pointer-events": "none" }, svg);
+    el("tspan", {}, t, lbl[0]);
+    if (lbl[1]) el("tspan", { class: "val-muted", dx: 6 }, t, lbl[1]);
+    hit.addEventListener("mousemove", e => tip.show(r, e));
+    hit.addEventListener("mouseleave", () => tip.hide());
+  });
+
+  // reference line drawn over bars
+  const rx = sx(refValue);
+  el("line", { x1: rx, x2: rx, y1: top - 6, y2: H - bottom, stroke: "var(--text-primary)", "stroke-width": 1.5, "pointer-events": "none" }, svg);
+  el("text", { x: rx, y: top - 10, "text-anchor": "middle", class: "tick", style: "fill:var(--text-primary);font-weight:600" }, svg, refLabel);
+
+  svg.setAttribute("aria-label", sorted.map(r => `${r.name}: ${labelFmt(r).join(" ")}`).join("; "));
+}
+
+function renderCharts() {
+  const narrow = document.getElementById("revChart").clientWidth < 420;
+  hbar(document.getElementById("revChart"), {
+    value: r => r.revenue, max: 160000,
+    ticks: [0, 40000, 80000, 120000, 160000], tickFmt: v => v ? "$" + v / 1000 + "K" : "$0",
+    refValue: TARGET, refLabel: "Target $120K",
+    labelFmt: r => [usdK(r.revenue), pct(r.attain)],
+    nameW: narrow ? 120 : 140,
+  });
+  hbar(document.getElementById("convChart"), {
+    value: r => r.conv, max: 0.4,
+    ticks: [0, 0.1, 0.2, 0.3, 0.4], tickFmt: v => pct(v),
+    refValue: teamConv, refLabel: "Avg " + pct(teamConv, 1),
+    labelFmt: r => [pct(r.conv, 1)],
+    nameW: 128,
+  });
+}
+
+// ---- Table (the full-data view) ----
+const cols = [
+  { key: "name",    label: "Rep",            fmt: r => r.name },
+  { key: "quotes",  label: "Quotes sent",    fmt: r => int(r.quotes) },
+  { key: "loads",   label: "Loads booked",   fmt: r => int(r.loads) },
+  { key: "conv",    label: "Conversion",     fmt: r => pct(r.conv, 1) },
+  { key: "revenue", label: "Revenue",        fmt: r => usd(r.revenue) },
+  { key: "perLoad", label: "Revenue / load", fmt: r => usd(r.perLoad) },
+  { key: "attain",  label: "% of target",    fmt: r => pct(r.attain) },
+  { key: "gap",     label: "Gap to target",  fmt: r => r.revenue >= TARGET ? "+" + usd(r.revenue - TARGET) : "−" + usd(TARGET - r.revenue), sortVal: r => r.revenue - TARGET },
+  { key: "status",  label: "Status",         fmt: r => { const s = status(r); return `<span class="status"><span class="dot" style="background:${s.color}"></span>${s.icon} ${s.label}</span>`; }, sortVal: r => r.attain },
+];
+let sortKey = "revenue", sortDir = -1;
+
+function renderTable() {
+  const tbl = document.getElementById("repTable");
+  tbl.tHead.innerHTML = "<tr>" + cols.map(c =>
+    `<th data-k="${c.key}">${c.label}<span class="arr">${c.key === sortKey ? (sortDir < 0 ? "↓" : "↑") : ""}</span></th>`).join("") + "</tr>";
+  const col = cols.find(c => c.key === sortKey);
+  const get = col.sortVal || (r => r[col.key]);
+  const rows = [...reps].sort((a, b) => {
+    const va = get(a), vb = get(b);
+    return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * sortDir;
+  });
+  tbl.tBodies[0].innerHTML = rows.map(r => "<tr>" + cols.map(c => `<td>${c.fmt(r)}</td>`).join("") + "</tr>").join("");
+  tbl.tFoot.innerHTML = `<tr><td>Team total</td><td>${int(tot.quotes)}</td><td>${int(tot.loads)}</td><td>${pct(teamConv, 1)}</td>
+    <td>${usd(tot.revenue)}</td><td>${usd(tot.revenue / tot.loads)}</td><td>${pct(tot.revenue / teamTarget)}</td>
+    <td>${tot.revenue >= teamTarget ? "+" : "−"}${usd(Math.abs(teamTarget - tot.revenue))}</td><td>${onTarget} of ${reps.length} on target</td></tr>`;
+  tbl.tHead.querySelectorAll("th").forEach(th => th.addEventListener("click", () => {
+    const k = th.dataset.k;
+    if (k === sortKey) sortDir *= -1; else { sortKey = k; sortDir = k === "name" ? 1 : -1; }
+    renderTable();
+  }));
+}
+
+renderCharts();
+renderTable();
+let rt;
+window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(renderCharts, 100); });
+</script>
+</body>
+</html>

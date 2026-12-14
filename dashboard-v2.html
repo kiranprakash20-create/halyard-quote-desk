@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halyard Freight sales against target</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #ffffff;
+    --ink: #191919;
+    --ink-2: #595959;      /* 7.0:1 on white */
+    --line: #e4e4e4;
+    --track: #edf3fb;
+    --bar: #257de0;
+    --target: #191919;
+    --row-hover: #f5f7fa;
+    --focus: #1757ac;
+    --good: #0a8a1f;
+    --warn: #b77900;
+    --bad: #c62f30;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #161616;
+      --ink: #efefef;
+      --ink-2: #a8a8a8;    /* 7.6:1 on #161616 */
+      --line: #303030;
+      --track: #22303f;
+      --bar: #338ced;
+      --target: #efefef;
+      --row-hover: #1f1f1f;
+      --focus: #84b9f3;
+      --good: #53c556;
+      --warn: #f2b33a;
+      --bad: #f06a6b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 1120px; margin: 0 auto; padding: 40px 32px 56px; }
+  h1, h2 { text-wrap: balance; font-weight: 600; margin: 0; }
+  h1 { font-size: 28px; line-height: 1.25; }
+  h2 { font-size: 18px; }
+  .intro { color: var(--ink-2); margin: 8px 0 0; max-width: 62ch; }
+
+  /* Summary: the one number that stands out */
+  .summary { margin: 32px 0 40px; display: flex; flex-wrap: wrap; gap: 24px 64px; align-items: flex-end; }
+  .hero-label { color: var(--ink-2); margin: 0 0 4px; }
+  .hero { font-size: 56px; font-weight: 600; line-height: 1; margin: 0; }
+  .hero-of { font-size: 20px; font-weight: 400; color: var(--ink-2); margin-left: 8px; }
+  .team-meter { width: min(420px, 100%); height: 8px; background: var(--track); border-radius: 4px; margin-top: 16px; position: relative; }
+  .team-meter span { position: absolute; inset: 0 auto 0 0; background: var(--bar); border-radius: 4px; }
+  .facts { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+  .facts b { font-weight: 600; }
+
+  /* Rep table */
+  .table-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .hint { color: var(--ink-2); font-size: 14px; margin: 0; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { text-align: right; font-weight: 500; font-size: 14px; color: var(--ink-2); padding: 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, th.bar-col { text-align: left; }
+  th button {
+    all: unset; cursor: pointer; padding: 10px 12px; display: block; width: 100%; box-sizing: border-box; text-align: inherit; border-radius: 4px;
+  }
+  th button:hover { color: var(--ink); }
+  th button:focus-visible, .rep-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+  th[aria-sort] button { color: var(--ink); }
+  .arr { display: inline-block; width: 1em; text-align: center; }
+  td { padding: 12px; white-space: nowrap; text-align: right; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  td:first-child { text-align: left; padding-left: 0; }
+  tr.rep:hover td { background: var(--row-hover); }
+  .rep-btn {
+    all: unset; cursor: pointer; display: grid; gap: 2px; border-radius: 4px; padding: 2px 12px;
+  }
+  .rep-name { font-weight: 600; }
+  .rep-name { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+  .rep-btn:hover .rep-name, .rep-btn[aria-expanded="true"] .rep-name { text-decoration-color: currentColor; }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink-2); white-space: nowrap; }
+  .status svg { flex: none; }
+  .bar-cell { width: 34%; text-align: left; }
+  .bar { position: relative; height: 12px; background: var(--track); border-radius: 0 4px 4px 0; }
+  .bar .fill { position: absolute; inset: 0 auto 0 0; background: var(--bar); border-radius: 0 4px 4px 0; }
+  .bar .tick { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--target); }
+  .scale { position: relative; height: 18px; font-size: 13px; color: var(--ink-2); margin-top: 2px; }
+  .scale span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .gap-neg { color: var(--ink); }
+  .detail td { text-align: left; white-space: normal; padding: 4px 12px 20px; background: var(--row-hover); }
+  .detail p { margin: 0; max-width: 72ch; }
+  .detail p + p { margin-top: 4px; color: var(--ink-2); }
+  tfoot td { font-weight: 600; border-bottom: none; }
+  .note { color: var(--ink-2); font-size: 14px; margin: 24px 0 0; }
+  .empty { padding: 32px 0; border-bottom: 1px solid var(--line); }
+  .empty p { margin: 4px 0 0; color: var(--ink-2); }
+
+  /* Phone: rows become stacked blocks */
+  @media (max-width: 760px) {
+    main { padding: 24px 16px 40px; }
+    h1 { font-size: 24px; }
+    .hero { font-size: 48px; }
+    .summary { margin: 24px 0 32px; }
+    thead, .sort-hint { display: none; }
+    table, tbody, tfoot, tr, td { display: block; width: 100%; }
+    tr[hidden] { display: none; }
+    tr.rep { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+    tr.rep td { border: 0; padding: 0; text-align: left; background: none !important; }
+    tr.rep td:first-child { grid-column: 1 / -1; }
+    .rep-btn { padding: 2px 0; }
+    tr.rep .bar-cell { grid-column: 1 / -1; width: 100%; padding: 6px 0 2px; }
+    tr.rep td[data-label]::before { content: attr(data-label) " "; color: var(--ink-2); }
+    .detail td { padding: 12px; border-bottom: 1px solid var(--line); }
+    tfoot tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 16px 0; }
+    tfoot td { border: 0; padding: 0; text-align: left; }
+    tfoot td.bar-cell, tfoot td:empty { display: none; }
+    tfoot td[data-label]::before { content: attr(data-label) " "; color: var(--ink-2); font-weight: 400; }
+    .status, .hint, .note, th, .scale { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sales against target, December 2026</h1>
+  <p class="intro">Revenue booked this month by Halyard Freight's 8 sales reps. Each rep has a monthly revenue target of $120,000.</p>
+
+  <section class="summary" aria-label="Team summary">
+    <div>
+      <p class="hero-label">Team revenue this month</p>
+      <p class="hero"><span id="heroValue"></span><span class="hero-of" id="heroOf"></span></p>
+      <div class="team-meter" role="img" id="teamMeter"><span id="teamFill"></span></div>
+    </div>
+    <ul class="facts" id="facts"></ul>
+  </section>
+
+  <section aria-labelledby="repsTitle">
+    <div class="table-head">
+      <h2 id="repsTitle">Reps, furthest behind target first</h2>
+      <p class="hint">Select a rep for what they need to reach target.<span class="sort-hint"> Select a column heading to sort.</span></p>
+    </div>
+    <div id="tableWrap"></div>
+  </section>
+
+  <p class="note">Sample data. The reps and figures are fictional and match dashboard version 1.</p>
+  <noscript><p>This dashboard needs JavaScript to draw the rep table. Turn JavaScript on and reload the page.</p></noscript>
+</main>
+
+<script>
+// ---- Same sample data as dashboard-v1.html ----
+const TARGET = 120000;
+const SCALE_MAX = 160000;
+const reps = [
+  { name: "Dana Whitfield",   quotes: 212, loads: 61, revenue: 148300 },
+  { name: "Marcus Oyelaran",  quotes: 188, loads: 52, revenue: 131750 },
+  { name: "Priya Ramaswamy",  quotes: 240, loads: 58, revenue: 126400 },
+  { name: "Tomás Ferreira",   quotes: 165, loads: 47, revenue: 118900 },
+  { name: "Jolene Park",      quotes: 197, loads: 44, revenue: 109200 },
+  { name: "Wes Kowalczyk",    quotes: 154, loads: 39, revenue: 97600 },
+  { name: "Aisha Bello",      quotes: 176, loads: 35, revenue: 88450 },
+  { name: "Grant Holloway",   quotes: 131, loads: 27, revenue: 71300 },
+].map((r, i) => ({ ...r, id: i, conv: r.loads / r.quotes, attain: r.revenue / TARGET, gap: r.revenue - TARGET, perLoad: r.revenue / r.loads }));
+
+const usd = n => "$" + Math.round(n).toLocaleString("en-US");
+const pct = (n, d = 0) => (n * 100).toFixed(d) + "%";
+const int = n => n.toLocaleString("en-US");
+const first = name => name.split(" ")[0];
+
+// One way to show status everywhere: icon + word, never color alone.
+const ICONS = {
+  good: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="var(--good)"/><path d="M4.5 8.2l2.3 2.3 4.7-4.8" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  warn: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1l7 13H1z" fill="var(--warn)"/><path d="M8 6v4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="12" r="1" fill="#fff"/></svg>',
+  bad:  '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="3" fill="var(--bad)"/><path d="M5.2 5.2l5.6 5.6M10.8 5.2l-5.6 5.6" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>',
+};
+function status(r) {
+  if (r.attain >= 1)   return { key: "good", label: "Reached target" };
+  if (r.attain >= 0.8) return { key: "warn", label: "Within 20% of target" };
+  return                      { key: "bad",  label: "More than 20% behind" };
+}
+const statusHtml = r => { const s = status(r); return `<span class="status">${ICONS[s.key]}${s.label}</span>`; };
+
+function render() {
+  const wrap = document.getElementById("tableWrap");
+
+  // Empty state: says what to do next.
+  if (!reps.length) {
+    document.querySelector(".summary").hidden = true;
+    wrap.innerHTML = `<div class="empty"><h2>No revenue booked yet this month</h2>
+      <p>Reps appear here as soon as their first load of the month is booked. Check that loads are being logged against a rep.</p></div>`;
+    return;
+  }
+
+  const tot = reps.reduce((a, r) => ({ quotes: a.quotes + r.quotes, loads: a.loads + r.loads, revenue: a.revenue + r.revenue }), { quotes: 0, loads: 0, revenue: 0 });
+  const teamTarget = TARGET * reps.length;
+  const reached = reps.filter(r => r.gap >= 0);
+  const behind = reps.filter(r => r.gap < 0);
+  const shortfall = behind.reduce((a, r) => a - r.gap, 0);
+
+  document.getElementById("heroValue").textContent = usd(tot.revenue);
+  document.getElementById("heroOf").textContent = `of ${usd(teamTarget)} (${pct(tot.revenue / teamTarget)})`;
+  document.getElementById("teamFill").style.width = Math.min(100, tot.revenue / teamTarget * 100) + "%";
+  document.getElementById("teamMeter").setAttribute("aria-label", `Team at ${pct(tot.revenue / teamTarget, 1)} of target`);
+  document.getElementById("facts").innerHTML = `
+    <li><b>${reached.length} of ${reps.length}</b> reps have reached target.</li>
+    <li><b>${behind.length}</b> reps are behind, by <b>${usd(shortfall)}</b> combined.</li>
+    <li><b>${int(tot.loads)}</b> loads booked from <b>${int(tot.quotes)}</b> quotes (${pct(tot.loads / tot.quotes, 1)}).</li>`;
+
+  const sorted = [...reps].sort((a, b) => {
+    const va = sortCol.get(a), vb = sortCol.get(b);
+    return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * sortDir;
+  });
+
+  const tickPos = TARGET / SCALE_MAX * 100;
+  const head = cols.map(c => {
+    const active = c === sortCol;
+    const aria = active ? ` aria-sort="${sortDir > 0 ? "ascending" : "descending"}"` : "";
+    return `<th scope="col" class="${c.cls || ""}"${aria}><button type="button" data-k="${c.key}">${c.label}<span class="arr" aria-hidden="true">${active ? (sortDir > 0 ? "↑" : "↓") : ""}</span></button></th>`;
+  }).join("");
+
+  const rows = sorted.map(r => {
+    const open = openId === r.id;
+    const w = Math.min(100, r.revenue / SCALE_MAX * 100);
+    const need = -r.gap, loadsNeeded = Math.ceil(need / r.perLoad);
+    const detail = r.gap >= 0
+      ? `<p>${first(r.name)} is ${usd(r.gap)} over target, with ${int(r.loads)} loads from ${int(r.quotes)} quotes.</p>
+         <p>Average revenue per load is ${usd(r.perLoad)}, and ${pct(r.conv, 1)} of quotes became loads.</p>`
+      : `<p>${first(r.name)} needs ${usd(need)} more to reach target. At their average of ${usd(r.perLoad)} per load, that is about ${loadsNeeded} more ${loadsNeeded === 1 ? "load" : "loads"}.</p>
+         <p>${pct(r.conv, 1)} of their quotes became loads, against ${pct(tot.loads / tot.quotes, 1)} for the team. At that rate, ${loadsNeeded} ${loadsNeeded === 1 ? "load takes" : "loads take"} about ${Math.ceil(loadsNeeded / r.conv)} quotes.</p>`;
+    return `<tr class="rep">
+        <td><button type="button" class="rep-btn" aria-expanded="${open}" aria-controls="d${r.id}" data-id="${r.id}">
+          <span class="rep-name">${r.name}</span>${statusHtml(r)}</button></td>
+        <td class="bar-cell"><div class="bar" role="img" aria-label="${usd(r.revenue)}, ${pct(r.attain)} of the ${usd(TARGET)} target">
+          <span class="fill" style="width:${w}%"></span><span class="tick" style="left:${tickPos}%"></span></div></td>
+        <td data-label="Revenue">${usd(r.revenue)}</td>
+        <td data-label="Of target">${pct(r.attain)}</td>
+        <td data-label="Gap" class="${r.gap < 0 ? "gap-neg" : ""}">${r.gap >= 0 ? "+" : "−"}${usd(Math.abs(r.gap))}</td>
+        <td data-label="Quotes">${int(r.quotes)}</td>
+        <td data-label="Loads">${int(r.loads)}</td>
+        <td data-label="Conversion">${pct(r.conv, 1)}</td>
+      </tr>
+      <tr class="detail" id="d${r.id}" ${open ? "" : "hidden"}><td colspan="${cols.length}">${detail}</td></tr>`;
+  }).join("");
+
+  const ticks = [0, 40000, 80000, 120000].map(t =>
+    `<span style="left:${t / SCALE_MAX * 100}%${t === 0 ? ";transform:none" : ""}">${t ? "$" + t / 1000 + "K" : "$0"}</span>`).join("");
+
+  wrap.innerHTML = `<table>
+      <thead><tr>${head}</tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr>
+        <td>Team total</td>
+        <td class="bar-cell"><div class="scale" aria-hidden="true">${ticks}</div></td>
+        <td data-label="Revenue">${usd(tot.revenue)}</td>
+        <td data-label="Of target">${pct(tot.revenue / teamTarget)}</td>
+        <td data-label="Gap">${tot.revenue >= teamTarget ? "+" : "−"}${usd(Math.abs(teamTarget - tot.revenue))}</td>
+        <td data-label="Quotes">${int(tot.quotes)}</td>
+        <td data-label="Loads">${int(tot.loads)}</td>
+        <td data-label="Conversion">${pct(tot.loads / tot.quotes, 1)}</td>
+      </tr></tfoot>
+    </table>`;
+
+  wrap.querySelectorAll("th button").forEach(b => b.addEventListener("click", () => {
+    const c = cols.find(c => c.key === b.dataset.k);
+    if (c === sortCol) sortDir *= -1; else { sortCol = c; sortDir = c.defaultDir; }
+    document.getElementById("repsTitle").textContent = c.title(sortDir);
+    render();
+    wrap.querySelector(`th button[data-k="${c.key}"]`).focus();
+  }));
+  wrap.querySelectorAll(".rep-btn").forEach(b => b.addEventListener("click", () => {
+    const id = +b.dataset.id;
+    openId = openId === id ? null : id;
+    render();
+    wrap.querySelector(`.rep-btn[data-id="${id}"]`).focus();
+  }));
+}
+
+const cols = [
+  { key: "name",    label: "Rep",              get: r => r.name,    defaultDir: 1,  title: d => "Reps, A to Z" + (d < 0 ? " reversed" : "") },
+  { key: "attainBar", label: "Revenue against $120K target", cls: "bar-col", get: r => r.attain, defaultDir: 1, title: d => d > 0 ? "Reps, furthest behind target first" : "Reps, furthest ahead of target first" },
+  { key: "revenue", label: "Revenue",          get: r => r.revenue, defaultDir: -1, title: d => d < 0 ? "Reps, highest revenue first" : "Reps, lowest revenue first" },
+  { key: "attain",  label: "Of target",        get: r => r.attain,  defaultDir: 1,  title: d => d > 0 ? "Reps, furthest behind target first" : "Reps, furthest ahead of target first" },
+  { key: "gap",     label: "Gap",              get: r => r.gap,     defaultDir: 1,  title: d => d > 0 ? "Reps, largest gap to target first" : "Reps, furthest over target first" },
+  { key: "quotes",  label: "Quotes",           get: r => r.quotes,  defaultDir: -1, title: d => d < 0 ? "Reps, most quotes first" : "Reps, fewest quotes first" },
+  { key: "loads",   label: "Loads",            get: r => r.loads,   defaultDir: -1, title: d => d < 0 ? "Reps, most loads first" : "Reps, fewest loads first" },
+  { key: "conv",    label: "Conversion",       get: r => r.conv,    defaultDir: 1,  title: d => d > 0 ? "Reps, lowest conversion first" : "Reps, highest conversion first" },
+];
+// Default: the reps the manager needs to talk to come first.
+let sortCol = cols[3], sortDir = 1, openId = null;
+render();
+</script>
+</body>
+</html>

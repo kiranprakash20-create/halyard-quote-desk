@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Halyard Freight · Quote Desk</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap">
+      <h1>Halyard Freight</h1>
+      <p class="sub">Quote Desk</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="notices" aria-live="polite"></div>
+
+    <div class="grid">
+      <section class="panel" aria-labelledby="paste-h">
+        <h2 id="paste-h">1. Paste the quote request email</h2>
+        <textarea id="email" spellcheck="false"
+          placeholder="Paste the whole email here: subject, body, signature, all of it."></textarea>
+        <div class="actions">
+          <button id="read" class="primary" type="button">Read email &amp; add to queue</button>
+          <button id="clear" type="button">Clear</button>
+          <button id="sample" type="button" class="link">Try a sample email</button>
+        </div>
+        <p class="hint">Tip: press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to read the email.</p>
+
+        <div id="result" hidden>
+          <h2>2. What the email says</h2>
+          <dl class="fields" id="result-fields"></dl>
+          <p class="hint" id="result-note"></p>
+        </div>
+
+        <!-- Practice form: it has no action and is never sent anywhere. -->
+        <form id="phone-form" class="phone-form" novalidate aria-labelledby="phone-h">
+          <h2 id="phone-h">Shipper phoned? Add the request</h2>
+          <div class="form-grid">
+            <div class="field">
+              <label for="ph-pickup">Pickup ZIP code</label>
+              <input id="ph-pickup" name="pickupZip" type="text" inputmode="numeric" autocomplete="off"
+                maxlength="10" required aria-describedby="ph-pickup-err">
+              <p class="field-error" id="ph-pickup-err" hidden></p>
+            </div>
+            <div class="field">
+              <label for="ph-delivery">Delivery ZIP code</label>
+              <input id="ph-delivery" name="deliveryZip" type="text" inputmode="numeric" autocomplete="off"
+                maxlength="10" required aria-describedby="ph-delivery-err">
+              <p class="field-error" id="ph-delivery-err" hidden></p>
+            </div>
+            <div class="field">
+              <label for="ph-date">Pickup date <span class="optional">(if known)</span></label>
+              <input id="ph-date" name="pickupDate" type="date" aria-describedby="ph-date-err">
+              <p class="field-error" id="ph-date-err" hidden></p>
+            </div>
+            <div class="field">
+              <label for="ph-trailer">Trailer type <span class="optional">(if known)</span></label>
+              <select id="ph-trailer" name="trailer" aria-describedby="ph-trailer-err">
+                <option value="">Not known yet</option>
+                <option>Dry van</option>
+                <option>Reefer</option>
+                <option>Flatbed</option>
+                <option>Step deck</option>
+                <option>Other</option>
+              </select>
+              <p class="field-error" id="ph-trailer-err" hidden></p>
+            </div>
+          </div>
+          <div class="actions">
+            <button type="submit" class="primary">Add phone request to queue</button>
+          </div>
+          <p class="hint" id="phone-note" role="status"></p>
+        </form>
+      </section>
+
+      <section class="panel queue-panel" aria-labelledby="queue-h">
+        <div class="queue-head">
+          <h2 id="queue-h">Quote queue <span id="count" class="count">0</span></h2>
+          <button id="clear-queue" type="button" class="danger small">Clear queue</button>
+        </div>
+        <p id="storage-status" class="hint"></p>
+        <ol id="queue" class="queue"></ol>
+        <p id="empty" class="empty">No requests yet. Paste an email to start the queue.</p>
+      </section>
+    </div>
+  </main>
+
+  <script src="/parser.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

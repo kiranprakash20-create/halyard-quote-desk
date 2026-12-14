@@ -1,0 +1,14 @@
+{
+  "name": "halyard-quote-desk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Halyard Freight quote desk: paste a quote request email, get pickup, delivery, weight and pickup date, saved to a queue in the browser.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
